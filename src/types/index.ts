@@ -9,6 +9,10 @@ export type CandyType =
 
 export type SpecialCandyType = 'rainbow' | 'bomb' | null;
 
+export type DamageLevel = 0 | 1 | 2 | 3;
+
+export type ReworkAction = 'clean' | 'reboil' | 'downgrade_sell';
+
 export interface Candy {
   id: string;
   type: CandyType;
@@ -33,11 +37,19 @@ export interface MatchResult {
   specialPosition: Position | null;
 }
 
+export interface QualityLoad {
+  perfect: number;
+  clean: number;
+  normal: number;
+  damaged: number;
+}
+
 export interface Carriage {
   id: string;
   candyType: CandyType;
   capacity: number;
   currentLoad: number;
+  qualityLoad: QualityLoad;
 }
 
 export interface Train {
@@ -79,6 +91,19 @@ export interface PlayerProfile {
   unlockedStations: string[];
 }
 
+export interface ReturnedCandy {
+  id: string;
+  type: CandyType;
+  quantity: number;
+  damageLevel: DamageLevel;
+}
+
+export interface ReworkCost {
+  clean: number;
+  reboil: number;
+  downgradeSell: number;
+}
+
 export interface GameState {
   board: (Candy | null)[][];
   selectedCandy: Position | null;
@@ -92,6 +117,7 @@ export interface GameState {
   isAnimating: boolean;
   gamePhase: 'playing' | 'dispatching' | 'result' | 'gameover';
   dispatchResult: DispatchResult | null;
+  returnedInventory: ReturnedCandy[];
 }
 
 export interface DispatchResult {
@@ -102,6 +128,8 @@ export interface DispatchResult {
   mismatches: OrderItem[];
   correctItems: OrderItem[];
   reputationChange: number;
+  qualityScore: number;
+  returnedCandies: ReturnedCandy[];
 }
 
 export interface StatsStep {

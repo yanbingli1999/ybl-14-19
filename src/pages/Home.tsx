@@ -5,9 +5,11 @@ import StationOrderPanel from '@/components/Station/StationOrderPanel';
 import StatsPanel from '@/components/StatsPanel/StatsPanel';
 import DispatchResultModal from '@/components/DispatchResultModal/DispatchResultModal';
 import GameOverModal from '@/components/GameOverModal/GameOverModal';
+import ReturnedInventory from '@/components/ReturnedInventory/ReturnedInventory';
+import ReworkModal from '@/components/ReworkModal/ReworkModal';
 import { getStationProgress } from '@/engine/contractSystem';
 import useGameStore from '@/store/useGameStore';
-import { Train, Candy } from 'lucide-react';
+import { Train, Candy, Package, Wrench } from 'lucide-react';
 
 export default function Home() {
   const { profile } = useGameStore();
@@ -74,6 +76,18 @@ export default function Home() {
               </div>
               <StationOrderPanel />
             </div>
+
+            <div>
+              <div className="mb-3 flex items-center gap-2 text-gray-600">
+                <Package className="w-5 h-5 text-purple-600" />
+                <span className="font-medium">退货仓库</span>
+                <span className="text-xs text-purple-500 ml-auto flex items-center gap-1">
+                  <Wrench className="w-3 h-3" />
+                  可再加工
+                </span>
+              </div>
+              <ReturnedInventory />
+            </div>
           </div>
         </div>
 
@@ -81,11 +95,13 @@ export default function Home() {
           <h3 className="font-bold text-gray-700 mb-2">🎮 游戏说明</h3>
           <ul className="text-sm text-gray-600 space-y-1">
             <li>• 点击两个相邻的糖果进行交换，三个或更多相同糖果连成一线即可消除</li>
-            <li>• 消除的糖果会自动装入对应的列车车厢</li>
+            <li>• 消除的糖果会自动装入对应的列车车厢（品质完好）</li>
             <li>• 观察车站订单需求，决定何时发车</li>
             <li>• 匹配度高获得奖励，错装会被扣除罚金</li>
             <li>• 完成订单获得信誉，解锁更多车站</li>
             <li>• 4连消生成炸弹糖（范围消除），5连消生成彩虹糖（消除同色）</li>
+            <li className="text-purple-600">• <b>新增退货再加工：</b>发车失败或缺货会产生退回糖果，可花金币清洗、重熬或降级出售</li>
+            <li className="text-amber-600">• <b>品质评分：</b>破损糖果会降低最终品质评分，影响匹配度和奖励</li>
           </ul>
         </div>
 
@@ -97,6 +113,7 @@ export default function Home() {
       <StatsPanel />
       <DispatchResultModal />
       <GameOverModal />
+      <ReworkModal />
     </div>
   );
 }

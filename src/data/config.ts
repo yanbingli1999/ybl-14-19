@@ -1,4 +1,4 @@
-import { CandyType, Station, Train, BOARD_SIZE } from '@/types';
+import { CandyType, Station, Train, BOARD_SIZE, DamageLevel, ReworkCost } from '@/types';
 
 export const CANDY_CONFIG: Record<CandyType, { name: string; color: string; points: number; emoji: string }> = {
   strawberry: { name: '草莓糖', color: '#FF6B9D', points: 10, emoji: '🍓' },
@@ -8,6 +8,26 @@ export const CANDY_CONFIG: Record<CandyType, { name: string; color: string; poin
   grape: { name: '葡萄糖', color: '#9B59B6', points: 10, emoji: '🍇' },
   rainbow: { name: '彩虹糖', color: 'linear-gradient(135deg, #FF6B9D, #FFD93D, #6BCB77, #4D96FF, #9B59B6)', points: 50, emoji: '🌈' },
   bomb: { name: '炸弹糖', color: '#FF4757', points: 30, emoji: '💣' },
+};
+
+export const DAMAGE_CONFIG: Record<DamageLevel, { name: string; color: string; coefficient: number; emoji: string }> = {
+  0: { name: '完好', color: '#6BCB77', coefficient: 1.0, emoji: '✨' },
+  1: { name: '轻微破损', color: '#FFD93D', coefficient: 0.8, emoji: '😐' },
+  2: { name: '中等破损', color: '#FF9F43', coefficient: 0.5, emoji: '😟' },
+  3: { name: '严重破损', color: '#FF4757', coefficient: 0.2, emoji: '💔' },
+};
+
+export const REWORK_COST: ReworkCost = {
+  clean: 5,
+  reboil: 15,
+  downgradeSell: 3,
+};
+
+export const QUALITY_WEIGHT = {
+  perfect: 1.0,
+  clean: 0.9,
+  normal: 0.7,
+  damaged: 0.4,
 };
 
 export const STATIONS: Station[] = [
@@ -52,11 +72,11 @@ export const INITIAL_TRAIN: Train = {
   id: 'candy-express',
   name: '糖果快车',
   carriages: [
-    { id: 'car-1', candyType: 'strawberry', capacity: 20, currentLoad: 0 },
-    { id: 'car-2', candyType: 'lemon', capacity: 20, currentLoad: 0 },
-    { id: 'car-3', candyType: 'mint', capacity: 20, currentLoad: 0 },
-    { id: 'car-4', candyType: 'blueberry', capacity: 20, currentLoad: 0 },
-    { id: 'car-5', candyType: 'grape', capacity: 20, currentLoad: 0 },
+    { id: 'car-1', candyType: 'strawberry', capacity: 20, currentLoad: 0, qualityLoad: { perfect: 0, clean: 0, normal: 0, damaged: 0 } },
+    { id: 'car-2', candyType: 'lemon', capacity: 20, currentLoad: 0, qualityLoad: { perfect: 0, clean: 0, normal: 0, damaged: 0 } },
+    { id: 'car-3', candyType: 'mint', capacity: 20, currentLoad: 0, qualityLoad: { perfect: 0, clean: 0, normal: 0, damaged: 0 } },
+    { id: 'car-4', candyType: 'blueberry', capacity: 20, currentLoad: 0, qualityLoad: { perfect: 0, clean: 0, normal: 0, damaged: 0 } },
+    { id: 'car-5', candyType: 'grape', capacity: 20, currentLoad: 0, qualityLoad: { perfect: 0, clean: 0, normal: 0, damaged: 0 } },
   ],
 };
 
@@ -73,4 +93,6 @@ export const GAME_CONFIG = {
   REPUTATION_PER_SUCCESS: 10,
   REPUTATION_PER_FAIL: -5,
   LOAD_PER_MATCH: 1,
+  RETURN_RATE_ON_FAIL: 0.6,
+  QUALITY_BONUS_THRESHOLD: 0.85,
 };

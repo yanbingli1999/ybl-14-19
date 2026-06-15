@@ -1,12 +1,19 @@
-import { Train, Carriage, CandyType } from '@/types';
+import { Train, Carriage, CandyType, QualityLoad } from '@/types';
 import { GAME_CONFIG } from '@/data/config';
+
+function emptyQualityLoad(): QualityLoad {
+  return { perfect: 0, clean: 0, normal: 0, damaged: 0 };
+}
 
 export function loadCandiesToTrain(train: Train, candyCounts: Record<CandyType, number>): {
   train: Train;
   overflow: Record<CandyType, number>;
   totalLoaded: number;
 } {
-  const newCarriages = train.carriages.map(c => ({ ...c }));
+  const newCarriages = train.carriages.map(c => ({
+    ...c,
+    qualityLoad: c.qualityLoad || emptyQualityLoad(),
+  }));
   const overflow: Record<string, number> = {};
   let totalLoaded = 0;
 
@@ -18,6 +25,7 @@ export function loadCandiesToTrain(train: Train, candyCounts: Record<CandyType, 
       const availableSpace = carriage.capacity - carriage.currentLoad;
       const toLoad = Math.min(count, availableSpace);
       carriage.currentLoad += toLoad;
+      carriage.qualityLoad.perfect += toLoad;
       totalLoaded += toLoad;
 
       if (count > availableSpace) {
@@ -62,11 +70,26 @@ export function getTrainLoadPercentage(train: Train): number {
 export function clearTrain(train: Train): Train {
   return {
     ...train,
-    carriages: train.carriages.map(c => ({ ...c, currentLoad: 0 })),
+    carriages: train.carriages.map(c => ({
+      ...c,
+      currentLoad: 0,
+      qualityLoad: emptyQualityLoad(),
+    })),
   };
 }
 
 export function getCandyLoad(train: Train, candyType: CandyType): number {
   const carriage = train.carriages.find(c => c.candyType === candyType);
   return carriage?.currentLoad || 0;
+}
+
+export function getAverageQuality(carriage: Carriage): number {
+  if (carriage.currentLoad === 0) return 1;
+  const ql = carriage.qualityLoad || emptyQualityLoad();
+  const weighted = ql.perfect * 1.0 + ql.clean * 0.9 + ql.normal * 0.7 + ql.damaged * 0.4;
+  return weighted / carriage.currentLoad;
+}
+
+export function getCarriageQualityBreakdown(carriage: Carriage): QualityLoad {
+  return carriage.qualityLoad || emptyQualityLoad();
 }

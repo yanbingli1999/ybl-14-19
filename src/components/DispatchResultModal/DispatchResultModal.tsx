@@ -1,19 +1,38 @@
 import useGameStore from '@/store/useGameStore';
-import { CANDY_CONFIG } from '@/data/config';
-import { Coins, Star, CheckCircle, XCircle, TrendingUp, TrendingDown } from 'lucide-react';
+import { CANDY_CONFIG, DAMAGE_CONFIG, GAME_CONFIG } from '@/data/config';
+import { Coins, Star, CheckCircle, XCircle, Sparkles, Package, Award } from 'lucide-react';
 
 export default function DispatchResultModal() {
   const { gamePhase, dispatchResult, nextOrder, closeResult, currentOrder } = useGameStore();
 
   if (gamePhase !== 'result' || !dispatchResult || !currentOrder) return null;
 
-  const { success, matchRate, reward, penalty, mismatches, correctItems, reputationChange } =
+  const { success, matchRate, reward, penalty, mismatches, correctItems, reputationChange, qualityScore, returnedCandies } =
     dispatchResult;
 
+  const getQualityColor = (score: number) => {
+    if (score >= 0.9) return { bg: 'bg-green-50', text: 'text-green-600', border: 'border-green-200' };
+    if (score >= 0.75) return { bg: 'bg-yellow-50', text: 'text-yellow-600', border: 'border-yellow-200' };
+    if (score >= 0.5) return { bg: 'bg-orange-50', text: 'text-orange-600', border: 'border-orange-200' };
+    return { bg: 'bg-red-50', text: 'text-red-600', border: 'border-red-200' };
+  };
+
+  const getQualityLabel = (score: number) => {
+    if (score >= 0.95) return '极品品质';
+    if (score >= 0.85) return '优秀品质';
+    if (score >= 0.7) return '良好品质';
+    if (score >= 0.5) return '一般品质';
+    return '低劣品质';
+  };
+
+  const qualityStyle = getQualityColor(qualityScore);
+
+  const returnedTotal = returnedCandies.reduce((sum, r) => sum + r.quantity, 0);
+
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 overflow-y-auto">
       <div
-        className={`rounded-3xl shadow-2xl w-full max-w-md overflow-hidden transform animate-bounce-in
+        className={`rounded-3xl shadow-2xl w-full max-w-md overflow-hidden transform animate-bounce-in my-8
           ${success ? 'bg-gradient-to-br from-green-400 to-emerald-600' : 'bg-gradient-to-br from-red-400 to-rose-600'}`}
       >
         <div className="p-6 text-center">
@@ -29,16 +48,16 @@ export default function DispatchResultModal() {
         </div>
 
         <div className="bg-white rounded-t-3xl p-6 -mt-2">
-          <div className="flex justify-center gap-8 mb-6">
+          <div className="flex justify-center gap-6 mb-6">
             <div className="text-center">
-              <div className="text-3xl font-bold text-gray-800">
+              <div className="text-2xl font-bold text-gray-800">
                 {Math.round(matchRate * 100)}%
               </div>
               <div className="text-xs text-gray-500">匹配度</div>
             </div>
             <div className="w-px bg-gray-200" />
             <div className="text-center">
-              <div className={`text-3xl font-bold ${reward > 0 ? 'text-yellow-500' : 'text-gray-400'}`}>
+              <div className={`text-2xl font-bold ${reward > 0 ? 'text-yellow-500' : 'text-gray-400'}`}>
                 +{reward}
               </div>
               <div className="text-xs text-gray-500 flex items-center justify-center gap-1">
@@ -48,7 +67,7 @@ export default function DispatchResultModal() {
             </div>
             <div className="w-px bg-gray-200" />
             <div className="text-center">
-              <div className={`text-3xl font-bold ${reputationChange >= 0 ? 'text-purple-500' : 'text-red-500'}`}>
+              <div className={`text-2xl font-bold ${reputationChange >= 0 ? 'text-purple-500' : 'text-red-500'}`}>
                 {reputationChange >= 0 ? '+' : ''}{reputationChange}
               </div>
               <div className="text-xs text-gray-500 flex items-center justify-center gap-1">
@@ -58,12 +77,77 @@ export default function DispatchResultModal() {
             </div>
           </div>
 
+          <div className={`mb-4 p-3 rounded-xl border-2 flex items-center gap-3 ${qualityStyle.bg} ${qualityStyle.border}`}>
+            <div className={`p-2 rounded-lg ${qualityStyle.bg}`}>
+              <Award className={`w-5 h-5 ${qualityStyle.text}`} />
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center justify-between mb-1">
+                <span className={`text-sm font-semibold ${qualityStyle.text}`}>
+                  {getQualityLabel(qualityScore)}
+                </span>
+                <span className={`text-xs font-bold ${qualityStyle.text}`}>
+                  {Math.round(qualityScore * 100)}分
+                </span>
+              </div>
+              <div className="h-2 bg-white/50 rounded-full overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: `${qualityScore * 100}%`,
+                    backgroundColor: qualityStyle.text.includes('green') ? '#22c55e' :
+                      qualityStyle.text.includes('yellow') ? '#eab308' :
+                      qualityStyle.text.includes('orange') ? '#f97316' : '#ef4444'
+                  }}
+                />
+              </div>
+              {qualityScore >= GAME_CONFIG.QUALITY_BONUS_THRESHOLD && success && (
+                <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" />
+                  高品质额外奖励！
+                </p>
+              )}
+            </div>
+          </div>
+
           {penalty > 0 && (
             <div className="mb-4 p-3 bg-red-50 rounded-xl flex items-center gap-2">
               <XCircle className="w-5 h-5 text-red-500" />
               <span className="text-red-600 text-sm">
                 错装罚金: -{penalty} 金币
               </span>
+            </div>
+          )}
+
+          {returnedCandies.length > 0 && (
+            <div className="mb-4 p-3 bg-purple-50 rounded-xl border border-purple-200">
+              <h4 className="text-sm font-semibold text-purple-700 mb-2 flex items-center gap-1">
+                <Package className="w-4 h-4" />
+                退回糖果 ({returnedTotal}个)
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                {returnedCandies.map((item, i) => {
+                  const dmg = DAMAGE_CONFIG[item.damageLevel];
+                  return (
+                    <span
+                      key={i}
+                      className="flex items-center gap-1 px-2 py-1 bg-white rounded-lg text-sm shadow-sm"
+                    >
+                      <span>{CANDY_CONFIG[item.type].emoji}</span>
+                      <span className="text-gray-700">{item.quantity}</span>
+                      <span
+                        className="text-xs px-1 rounded"
+                        style={{ backgroundColor: dmg.color + '25', color: dmg.color }}
+                      >
+                        {dmg.emoji}
+                      </span>
+                    </span>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-purple-600 mt-2">
+                💡 退货糖果已存入仓库，可再加工后重新发车
+              </p>
             </div>
           )}
 

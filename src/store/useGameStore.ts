@@ -8,6 +8,8 @@ import {
   DispatchResult,
   PlayerProfile,
   AllStats,
+  ReturnedCandy,
+  ReworkAction,
 } from '@/types';
 import {
   createInitialBoard,
@@ -28,6 +30,15 @@ import {
 import { loadCandiesToTrain, clearTrain } from '@/engine/loadingSystem';
 import { calculateDispatchResult } from '@/engine/dispatchSystem';
 import { generateOrder } from '@/engine/contractSystem';
+import {
+  cleanCandy,
+  reboilCandy,
+  downgradeSellCandy,
+  loadReturnedToCarriage,
+  removeFromInventory,
+  mergeReturnedInventory,
+  updateInventoryItem,
+} from '@/engine/reworkSystem';
 import {
   loadProfile,
   saveProfile,
@@ -56,6 +67,10 @@ interface GameStore {
   profile: PlayerProfile;
   stats: AllStats;
   showStats: boolean;
+  returnedInventory: ReturnedCandy[];
+  showReworkModal: boolean;
+  selectedReturnedId: string | null;
+  reworkNotification: string | null;
 
   selectCandy: (pos: Position) => void;
   processSwap: (pos1: Position, pos2: Position) => void;
@@ -67,6 +82,12 @@ interface GameStore {
   closeResult: () => void;
   changeStation: (stationId: string) => void;
   persist: () => void;
+
+  performRework: (returnedId: string, action: ReworkAction) => void;
+  loadReturnedToTrain: (returnedId: string) => void;
+  setShowReworkModal: (show: boolean) => void;
+  setSelectedReturnedId: (id: string | null) => void;
+  clearReworkNotification: () => void;
 }
 
 const useGameStore = create<GameStore>((set, get) => {
@@ -90,6 +111,10 @@ const useGameStore = create<GameStore>((set, get) => {
     profile: initialProfile,
     stats: initialStats,
     showStats: false,
+    returnedInventory: persisted?.returnedInventory || [],
+    showReworkModal: false,
+    selectedReturnedId: null,
+    reworkNotification: null,
 
     persist: () => {
       const s = get();
@@ -104,6 +129,7 @@ const useGameStore = create<GameStore>((set, get) => {
         maxCombo: s.maxCombo,
         gamePhase: s.gamePhase,
         dispatchResult: s.dispatchResult,
+        returnedInventory: s.returnedInventory,
       });
     },
 
@@ -264,7 +290,7 @@ const useGameStore = create<GameStore>((set, get) => {
     },
 
     dispatchTrain: () => {
-      const { train, currentOrder, profile, gamePhase, moves, maxCombo } = get();
+      const { train, currentOrder, profile, gamePhase, moves, maxCombo, returnedInventory } = get();
 
       if (gamePhase !== 'playing' || !currentOrder) return;
 
@@ -299,18 +325,21 @@ const useGameStore = create<GameStore>((set, get) => {
         result.reputationChange
       );
 
+      const newReturned = mergeReturnedInventory(returnedInventory, result.returnedCandies);
+
       set({
         gamePhase: 'result',
         dispatchResult: result,
         profile: newProfile,
         stats: loadStats(),
+        returnedInventory: newReturned,
       });
 
       clearGameState();
     },
 
     nextOrder: () => {
-      const { currentStationId, profile } = get();
+      const { currentStationId, profile, returnedInventory } = get();
       const newOrder = generateOrder(currentStationId, profile.reputation);
 
       set(state => ({
@@ -325,7 +354,9 @@ const useGameStore = create<GameStore>((set, get) => {
         maxCombo: 0,
       }));
 
-      get().persist();
+      setTimeout(() => {
+        get().persist();
+      }, 0);
     },
 
     resetGame: () => {
@@ -348,10 +379,15 @@ const useGameStore = create<GameStore>((set, get) => {
         dispatchResult: null,
         profile,
         stats: loadStats(),
+        returnedInventory: [],
+        showReworkModal: false,
+        selectedReturnedId: null,
       });
 
       clearGameState();
-      get().persist();
+      setTimeout(() => {
+        get().persist();
+      }, 0);
     },
 
     setShowStats: (show: boolean) => {
@@ -380,7 +416,128 @@ const useGameStore = create<GameStore>((set, get) => {
         train: clearTrain(state.train),
       }));
 
-      get().persist();
+      setTimeout(() => {
+        get().persist();
+      }, 0);
+    },
+
+    performRework: (returnedId: string, action: ReworkAction) => {
+      const { returnedInventory, profile } = get();
+      const item = returnedInventory.find(i => i.id === returnedId);
+      if (!item) return;
+
+      let newInventory = returnedInventory;
+      let newCoins = profile.coins;
+      let notification = '';
+
+      switch (action) {
+        case 'clean': {
+          const result = cleanCandy(item);
+          if (!result.updated) {
+            set({ reworkNotification: '该糖果已是完好状态，无需清洗' });
+            return;
+          }
+          if (newCoins < result.cost) {
+            set({ reworkNotification: '金币不足，无法清洗' });
+            return;
+          }
+          newCoins -= result.cost;
+          newInventory = updateInventoryItem(newInventory, returnedId, {
+            damageLevel: result.updated.damageLevel,
+          });
+          notification = `清洗成功！花费 ${result.cost} 金币，破损等级降低`;
+          break;
+        }
+        case 'reboil': {
+          const result = reboilCandy(item);
+          if (newCoins < result.cost) {
+            set({ reworkNotification: '金币不足，无法重熬' });
+            return;
+          }
+          newCoins -= result.cost;
+          newInventory = updateInventoryItem(newInventory, returnedId, {
+            damageLevel: 0,
+          });
+          notification = `重熬成功！花费 ${result.cost} 金币，糖果恢复完好`;
+          break;
+        }
+        case 'downgrade_sell': {
+          const result = downgradeSellCandy(item);
+          newCoins += result.coins;
+          newInventory = removeFromInventory(newInventory, returnedId, item.quantity);
+          notification = `降级出售成功！获得 ${result.coins} 金币`;
+          break;
+        }
+      }
+
+      const newProfile = { ...profile, coins: newCoins };
+      saveProfile(newProfile);
+
+      set({
+        returnedInventory: newInventory,
+        profile: newProfile,
+        showReworkModal: false,
+        selectedReturnedId: null,
+        reworkNotification: notification,
+      });
+
+      setTimeout(() => {
+        get().persist();
+      }, 0);
+    },
+
+    loadReturnedToTrain: (returnedId: string) => {
+      const { returnedInventory, train } = get();
+      const item = returnedInventory.find(i => i.id === returnedId);
+      if (!item) return;
+
+      const result = loadReturnedToCarriage(train, item);
+
+      if (result.loaded === 0) {
+        set({ reworkNotification: '车厢已满或无对应车厢，无法装载' });
+        return;
+      }
+
+      let newInventory = removeFromInventory(returnedInventory, returnedId, result.loaded);
+
+      if (result.overflow > 0) {
+        const existingItem = newInventory.find(
+          i => i.type === item.type && i.damageLevel === item.damageLevel
+        );
+        if (existingItem) {
+          newInventory = newInventory.map(i =>
+            i.id === existingItem.id ? { ...i, quantity: i.quantity + result.overflow } : i
+          );
+        } else {
+          newInventory.push({
+            ...item,
+            id: `return-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+            quantity: result.overflow,
+          });
+        }
+      }
+
+      set({
+        train: result.train,
+        returnedInventory: newInventory,
+        reworkNotification: `装载成功！${result.loaded} 个糖果进入车厢`,
+      });
+
+      setTimeout(() => {
+        get().persist();
+      }, 0);
+    },
+
+    setShowReworkModal: (show: boolean) => {
+      set({ showReworkModal: show });
+    },
+
+    setSelectedReturnedId: (id: string | null) => {
+      set({ selectedReturnedId: id });
+    },
+
+    clearReworkNotification: () => {
+      set({ reworkNotification: null });
     },
   };
 });
